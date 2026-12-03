@@ -30,6 +30,7 @@ import {
   DO_CLASS_NAME,
   GRANT_MAX_TTL_S,
   RELAY_AUD,
+  RelayAccessMode,
   REVOCATION_POLL_MS,
   STACK_NAME,
   WORKER_LOGICAL_ID,
@@ -57,6 +58,7 @@ export default Alchemy.Stack(
 
     const vars = derive_relay_vars(core_origin);
     const domain = get_hostname(relay_origin);
+    const access_mode = yield* RelayAccessMode;
 
     // Relay owns compute ONLY: one Worker + its hosted DO namespace. No
     // R2/D1/Hyperdrive/Queues, no Core imports, no shared DB. All env values
@@ -72,6 +74,7 @@ export default Alchemy.Stack(
         CORE_ISS: vars.CORE_ISS,
         CORE_REVOCATIONS_URL: vars.CORE_REVOCATIONS_URL,
         RELAY_AUD,
+        RELAY_ACCESS_MODE: access_mode,
         GRANT_MAX_TTL_S,
         REVOCATION_POLL_MS,
         RELAY_PORTAL_ORIGIN: vars.RELAY_PORTAL_ORIGIN,

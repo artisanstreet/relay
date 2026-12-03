@@ -1,5 +1,21 @@
 # Relay operations
 
+## Emergency Relay pause
+
+`RELAY_ACCESS_MODE=classical` preserves the current protocol. `RELAY_ACCESS_MODE=paused`
+rejects new Relay WebSocket upgrades and presence requests with HTTP 503. Once
+a Durable Object is running the paused configuration, a message or alarm
+closes active or hibernated sockets without forwarding the message. This does
+not retract data already forwarded or guarantee that a staggered deployment
+has reached every existing instance. The health endpoint remains available
+for liveness checks.
+
+This control shuts off Relay for browser and desktop clients. It does not
+change direct Editor–Forge connections, add post-quantum encryption, or make
+previously recorded Relay traffic safer. Activating it or rolling it back is
+an explicit operator action in the normal Alchemy deployment. An invalid
+mode does not silently become classical.
+
 ## Deploy (Alchemy is the production source of truth)
 
 Production deploys run from `infra/` (Alchemy v2, isolated package — see
