@@ -27,6 +27,7 @@ new_sqlite_classes = ["MachineRoom"]
 
 [vars]
 RELAY_AUD = "ast-relay"
+RELAY_ACCESS_MODE = "classical"
 GRANT_MAX_TTL_S = "300"
 REVOCATION_POLL_MS = "60000"
 # CORE_JWKS_URL / CORE_ISS / CORE_REVOCATIONS_URL intentionally unset:

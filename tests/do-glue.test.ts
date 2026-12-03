@@ -211,6 +211,33 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("DO hibernation glue", () => {
+  it("pauses a restored channel before any ciphertext is forwarded", async () => {
+    const state = new FakeState();
+    const running = new MachineRoom(state as never, env());
+    const forge = await upgrade(running);
+    const client = await upgrade(running);
+    await authed_server(running, forge, "forge");
+    await authed_server(running, client, "client");
+    await running.webSocketMessage(as_ws(client), JSON.stringify({ v: 1, type: "open", channel: "pause-test" }));
+    await settled(state);
+    const before = forge.sent.length;
+    const loads = state.storage.get_calls;
+
+    const paused = new MachineRoom(state as never, { ...env(), RELAY_ACCESS_MODE: "paused" });
+    await paused.webSocketMessage(
+      as_ws(client),
+      JSON.stringify({ v: 1, type: "data", channel: "pause-test", seq: 0, body: "eA" }),
+    );
+
+    expect(client.closed).toEqual({ code: 1012, reason: "relay-paused" });
+    expect(forge.closed).toEqual({ code: 1012, reason: "relay-paused" });
+    expect(forge.sent.length).toBe(before);
+    expect(state.storage.get_calls).toBe(loads);
+    expect((await paused.fetch(new Request("https://relay/presence"))).status).toBe(503);
+    const req = new Request("https://relay/room/acct1/forge1", { headers: { Upgrade: "websocket" } });
+    expect((await paused.fetch(req)).status).toBe(503);
+  });
+
   it("new connection after eviction restores members/channels (no discard)", async () => {
     const state = new FakeState();
     const a = new MachineRoom(state as never, env());

@@ -1,4 +1,5 @@
-import { Context, Effect } from "effect";
+import { Context, Effect, Schema } from "effect";
+import { DEFAULT_RELAY_ACCESS_MODE, RELAY_ACCESS_MODES } from "../../contracts/relay-access-mode.ts";
 import { normalize_portal_origin } from "../cors.ts";
 import { RelayMisconfigured } from "../errors.ts";
 
@@ -7,16 +8,24 @@ export interface Env {
   CORE_JWKS_URL: string;
   CORE_ISS: string;
   RELAY_AUD?: string;
+  RELAY_ACCESS_MODE?: string;
   GRANT_MAX_TTL_S?: string;
   CORE_REVOCATIONS_URL?: string;
   REVOCATION_POLL_MS?: string;
   RELAY_PORTAL_ORIGIN?: string;
 }
 
+const RelayAccessMode = Schema.Literal(...RELAY_ACCESS_MODES);
+type RelayAccessMode = typeof RelayAccessMode.Type;
+
+export const relay_paused_response = (): Response =>
+  Response.json({ error: "relay paused" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+
 export interface RelayConfig {
   readonly jwks_url: string;
   readonly core_iss: string;
   readonly relay_aud: string;
+  readonly access_mode: RelayAccessMode;
   readonly max_ttl_sec: number;
   readonly revocations_url: string;
   readonly poll_ms: number;
@@ -35,6 +44,9 @@ export const parse_env = (env: Env): Effect.Effect<RelayConfig, RelayMisconfigur
         new RelayMisconfigured({ reason: "relay misconfigured" }),
       );
     }
+    const access_mode = yield* Schema.decodeUnknown(RelayAccessMode)(
+      env.RELAY_ACCESS_MODE ?? DEFAULT_RELAY_ACCESS_MODE,
+    ).pipe(Effect.mapError(() => new RelayMisconfigured({ reason: "invalid RELAY_ACCESS_MODE" })));
     const max_ttl_raw = Number(env.GRANT_MAX_TTL_S ?? 300);
     const max_ttl_sec = Number.isFinite(max_ttl_raw) && max_ttl_raw > 0
       ? max_ttl_raw
@@ -49,6 +61,7 @@ export const parse_env = (env: Env): Effect.Effect<RelayConfig, RelayMisconfigur
       jwks_url: env.CORE_JWKS_URL,
       core_iss: env.CORE_ISS,
       relay_aud: env.RELAY_AUD ?? "ast-relay",
+      access_mode,
       max_ttl_sec,
       revocations_url,
       poll_ms,

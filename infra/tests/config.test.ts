@@ -3,9 +3,11 @@
 // Core/Relay distinctness, var derivation. Literals below come from the task
 // spec / Cloudflare constraints — not from the implementation.
 import { describe, expect, test } from "vitest";
+import { ConfigProvider, Effect } from "effect";
 import {
   GRANT_MAX_TTL_S,
   RELAY_AUD,
+  RelayAccessMode,
   REVOCATION_POLL_MS,
   derive_relay_vars,
   get_hostname,
@@ -107,4 +109,12 @@ describe("domain", () => {
     expect(get_hostname("https://relay.example.com")).toBe("relay.example.com");
     expect(get_hostname("https://relay.example.com:8443")).toBe("relay.example.com");
   });
+});
+
+test("deployment accepts an explicit pause, but does not default invalid input", () => {
+  const parse = (vars: Record<string, string>) =>
+    Effect.runSync(RelayAccessMode.parse(ConfigProvider.fromUnknown(vars)));
+  expect(parse({})).toBe("classical");
+  expect(parse({ RELAY_ACCESS_MODE: "paused" })).toBe("paused");
+  expect(() => parse({ RELAY_ACCESS_MODE: "pause" })).toThrow();
 });

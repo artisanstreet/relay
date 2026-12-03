@@ -2,7 +2,7 @@ import { Effect, Layer, ManagedRuntime, Ref } from "effect";
 import { FetchHttpClient } from "@effect/platform";
 import { RoomState } from "../room/state.ts";
 import type { RoomSocket, VerifyGrant } from "../room/state.ts";
-import { RelayEnv, parse_env, type Env } from "../config/relay.ts";
+import { RelayEnv, parse_env, relay_paused_response, type Env } from "../config/relay.ts";
 import { create_grant_verifier } from "../jwt.ts";
 import { RevocationClient, RevocationClientLive } from "../services/revocations.ts";
 import { make_room_store } from "./room-store.ts";
@@ -118,7 +118,19 @@ export class MachineRoom implements DurableObject {
     this.store = Effect.runSync(make_room_store(do_state, this.verify_fn, () => Date.now()));
   }
 
+  private async close_paused_sockets(): Promise<void> {
+    await this.runtime.runPromise(Effect.gen(this, function* () {
+      for (const ws of this.state.getWebSockets()) {
+        yield* close_quietly(ws, 1012, "relay-paused");
+      }
+    }));
+  }
+
   async fetch(req: Request): Promise<Response> {
+    if (this.relay_cfg.access_mode === "paused") {
+      await this.close_paused_sockets();
+      return relay_paused_response();
+    }
     const store = this.store;
     const do_state = this.state;
     const verify_fn = this.verify_fn;
@@ -185,6 +197,10 @@ export class MachineRoom implements DurableObject {
   }
 
   async webSocketMessage(ws: WebSocket, msg: string | ArrayBuffer): Promise<void> {
+    if (this.relay_cfg.access_mode === "paused") {
+      await this.close_paused_sockets();
+      return;
+    }
     const store = this.store;
     const do_state = this.state;
     const runtime = this.runtime;
@@ -275,6 +291,10 @@ export class MachineRoom implements DurableObject {
   }
 
   async alarm(): Promise<void> {
+    if (this.relay_cfg.access_mode === "paused") {
+      await this.close_paused_sockets();
+      return;
+    }
     const store = this.store;
     const do_state = this.state;
     const runtime = this.runtime;

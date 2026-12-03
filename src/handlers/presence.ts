@@ -25,6 +25,8 @@ export const handle_presence = (account: string, machine: string) =>
     if (!id_re.test(account) || !id_re.test(machine)) {
       return yield* error_json({ error: "bad room id" }, 400);
     }
+    const cfg = yield* RelayEnv;
+    if (cfg.access_mode === "paused") return yield* error_json({ error: "relay paused" }, 503);
     const req = yield* HttpServerRequest.HttpServerRequest;
     const token = bearer_token(req);
     if (!token) return yield* error_json({ error: "bearer grant required" }, 401);
@@ -36,7 +38,6 @@ export const handle_presence = (account: string, machine: string) =>
       return yield* error_json({ error: "forbidden" }, 403);
     }
     if (!has_scope(g, "relay:connect")) return yield* error_json({ error: "forbidden" }, 403);
-    const cfg = yield* RelayEnv;
     const stub = cfg.raw_env.MACHINE_ROOM.get(room_id(cfg.raw_env.MACHINE_ROOM, account, machine));
     const fetch_presence = Effect.gen(function* () {
       const res = yield* Effect.tryPromise({

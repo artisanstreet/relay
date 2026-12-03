@@ -3,7 +3,12 @@
 // alchemy.run.ts imports everything below; tests import it too — never
 // mirror these literals anywhere else.
 
-import { Result } from "effect";
+import { Config, Result } from "effect";
+import { DEFAULT_RELAY_ACCESS_MODE, RELAY_ACCESS_MODES } from "../contracts/relay-access-mode.ts";
+
+export const RelayAccessMode = Config.Literals(RELAY_ACCESS_MODES, "RELAY_ACCESS_MODE").pipe(
+  Config.withDefault(DEFAULT_RELAY_ACCESS_MODE),
+);
 
 /** Alchemy stack name. Distinct from Core's stack; both share the default
  *  account-level Cloudflare state store, isolated by (stack, stage). */
